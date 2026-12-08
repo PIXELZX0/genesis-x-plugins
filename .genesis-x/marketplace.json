@@ -1,0 +1,37 @@
+{
+  "name": "genesis-x-plugins",
+  "description": "Official Genesis X plugins: skills and MCP servers for agents.",
+  "owner": { "name": "PIXELZX0" },
+  "plugins": [
+    {
+      "name": "web-research",
+      "source": "./plugins/web-research",
+      "description": "Research a question on the web with the VM's browser and answer with cited sources.",
+      "category": "research"
+    },
+    {
+      "name": "data-analysis",
+      "source": "./plugins/data-analysis",
+      "description": "Profile and analyse CSV, JSON and Excel data on the VM with Python, and report the findings.",
+      "category": "data"
+    },
+    {
+      "name": "github",
+      "source": "./plugins/github",
+      "description": "GitHub's MCP server (issues, pull requests, code search) and a workflow for changing repositories.",
+      "category": "development"
+    },
+    {
+      "name": "context7",
+      "source": "./plugins/context7",
+      "description": "Current documentation and code examples for libraries and frameworks, through the Context7 MCP server.",
+      "category": "development"
+    },
+    {
+      "name": "plugin-authoring",
+      "source": "./plugins/plugin-authoring",
+      "description": "Write Genesis X plugins and plugin repositories: skills, MCP servers and the marketplace file.",
+      "category": "development"
+    }
+  ]
+}

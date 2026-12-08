@@ -1,0 +1,6 @@
+{
+  "name": "web-research",
+  "version": "1.0.0",
+  "description": "Research a question on the web with the VM's browser and answer with cited sources.",
+  "author": { "name": "Genesis X" }
+}

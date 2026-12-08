@@ -1,0 +1,7 @@
+{
+  "name": "github",
+  "version": "1.0.0",
+  "description": "GitHub's MCP server (issues, pull requests, code search) and a workflow for changing repositories.",
+  "author": { "name": "Genesis X" },
+  "homepage": "https://github.com/github/github-mcp-server"
+}

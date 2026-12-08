@@ -1,0 +1,25 @@
+# Genesis X plugins
+
+The official plugin repository for [Genesis X](https://github.com/PIXELZX0/genesis-x). Every Genesis X organization has it under **Plugins**; install a plugin on an agent from there.
+
+| Plugin | What it adds |
+|---|---|
+| [`web-research`](plugins/web-research) | Skill: research a question with the VM's browser and answer with cited sources |
+| [`data-analysis`](plugins/data-analysis) | Skill and script: profile and analyse CSV, JSON and Excel data with Python |
+| [`github`](plugins/github) | GitHub's MCP server (needs `GITHUB_TOKEN`) and a branch, commit and pull request workflow |
+| [`context7`](plugins/context7) | Context7 MCP server and a skill for current library documentation (`CONTEXT7_API_KEY` optional) |
+| [`plugin-authoring`](plugins/plugin-authoring) | Skill: write your own plugins and plugin repositories |
+
+## Plugin format
+
+A plugin is a folder with skills (`skills/<name>/SKILL.md` plus any files they use), MCP servers (`.mcp.json`) and an optional manifest (`.genesis-x/plugin.json`). A repository lists its plugins in `.genesis-x/marketplace.json`. The format matches Claude Code plugin marketplaces (`.claude-plugin/…` works too), so community marketplaces can be added to Genesis X as they are.
+
+See [plugin-authoring/SKILL.md](plugins/plugin-authoring/skills/plugin-authoring/SKILL.md) for the full format.
+
+## Community repositories
+
+Any public GitHub repository in this format can be added in Genesis X under **Plugins › Add repository** (organization owners and admins). Plugins run with the agent's tools and VMs, so add only repositories you trust.
+
+## Contributing
+
+Open a pull request that adds a folder under `plugins/` and an entry in `.genesis-x/marketplace.json`. Keep skills focused, scripts dependency-free where possible, and secrets in `${VAR}` placeholders.

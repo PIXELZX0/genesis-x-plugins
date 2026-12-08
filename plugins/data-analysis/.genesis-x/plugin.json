@@ -1,0 +1,6 @@
+{
+  "name": "data-analysis",
+  "version": "1.0.0",
+  "description": "Profile and analyse CSV, JSON and Excel data on the VM with Python, and report the findings.",
+  "author": { "name": "Genesis X" }
+}
