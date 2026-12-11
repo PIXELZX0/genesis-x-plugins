@@ -113,7 +113,7 @@ A channel lets people talk to the agent from a chat service, next to the built-i
 ```
 
 - The channel names a **bridge**: an MCP server configuration, stdio (`command`/`args`/`env`, run on the agent's default VM with the plugin unpacked there) or http (`url`/`headers`, called from the control plane).
-- Its `${NAME}` placeholders are the channel's settings, asked for when the channel is added (not at install) and stored encrypted. `fields` gives them labels, help, placeholders and whether they are `secret` (masked; names with TOKEN, SECRET, PASSWORD or KEY are secret unless set otherwise).
+- Its `${NAME}` placeholders are the channel's settings, asked for when the channel is added (not at install) and stored encrypted. `fields` gives them labels, help, placeholders and whether they are `secret` (masked; names with TOKEN, SECRET, PASSWORD or KEY are secret unless set otherwise). Settings that are not secret are asked for first; to set the order yourself, make `fields` an array of objects with `name`.
 - `open: true` lets anyone talk when the allowed list is empty (for closed workspaces); otherwise nobody may until listed.
 - The bridge offers these tools, each returning a JSON object (as `structuredContent` or as JSON text; errors with `isError`):
   - `identify {}` → `{"name": "how people see the bot", "info": {...}}`. Called when the channel is added or its settings change: fail here when the settings do not work.
