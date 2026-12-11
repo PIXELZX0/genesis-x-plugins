@@ -5,7 +5,7 @@ description: Create or change a Genesis X plugin or plugin repository - write sk
 
 # Writing Genesis X plugins
 
-A plugin gives agents **skills** (instructions, optionally with scripts and other files) and **MCP servers**. Plugins live in GitHub repositories; an organization adds a repository under **Plugins** and installs its plugins on agents. The format is the same as Claude Code's plugin marketplaces, so a repository can serve both.
+A plugin gives agents **skills** (instructions, optionally with scripts and other files), **MCP servers** and **channels** (chat services people talk to the agent from). Plugins live in GitHub repositories; an organization adds a repository under **Plugins** and installs its plugins on agents. The format is the same as Claude Code's plugin marketplaces, so a repository can serve both.
 
 ## Repository layout
 
@@ -47,7 +47,7 @@ Plugin names use letters, digits, `-`, `_` and `.`. A `source` is a folder of th
 { "name": "my-plugin", "version": "1.2.0", "description": "One line.", "author": { "name": "you" } }
 ```
 
-Optional fields: `homepage`, `skills` / `commands` (extra folders), `mcpServers` (an object, or the path of a JSON file).
+Optional fields: `homepage`, `skills` / `commands` (extra folders), `mcpServers` (an object, or the path of a JSON file), `channels` (an object, or the path of a JSON file; see below).
 
 ## Skills
 
@@ -85,6 +85,44 @@ description: What it does and when to use it - the agent sees only this line unt
 - HTTP servers (Streamable HTTP) are called from the control plane; stdio servers run on the agent's default VM, with the plugin unpacked there first.
 - `${NAME}` placeholders become settings people fill in when they install the plugin (stored encrypted). `${NAME:-default}` makes a setting optional. Empty headers are not sent.
 - Agents reach the servers as `<plugin>:<server>` through the `mcp` tool.
+
+## Channels
+
+A channel lets people talk to the agent from a chat service, next to the built-in Telegram and Slack. After the plugin is installed, the channel appears under the agent's **Channels › Add channel**; each conversation there becomes a session, and the agent's reply is posted back. Declare it in `plugin.json`:
+
+```json
+{
+  "name": "my-chat",
+  "channels": {
+    "mychat": {
+      "title": "MyChat",
+      "description": "Shown when someone adds the channel.",
+      "command": "python3",
+      "args": ["${GX_PLUGIN_ROOT}/bridge.py"],
+      "env": { "MYCHAT_URL": "${MYCHAT_URL}", "MYCHAT_TOKEN": "${MYCHAT_TOKEN}" },
+      "fields": {
+        "MYCHAT_URL": { "label": "Server", "placeholder": "https://chat.example.com", "secret": false },
+        "MYCHAT_TOKEN": { "label": "Bot token", "secret": true, "help": "Where to find it." }
+      },
+      "allowed_hint": "MyChat user ids, comma-separated.",
+      "allowed_placeholder": "@ann, @bob",
+      "open": false
+    }
+  }
+}
+```
+
+- The channel names a **bridge**: an MCP server configuration, stdio (`command`/`args`/`env`, run on the agent's default VM with the plugin unpacked there) or http (`url`/`headers`, called from the control plane).
+- Its `${NAME}` placeholders are the channel's settings, asked for when the channel is added (not at install) and stored encrypted. `fields` gives them labels, help, placeholders and whether they are `secret` (masked; names with TOKEN, SECRET, PASSWORD or KEY are secret unless set otherwise).
+- `open: true` lets anyone talk when the allowed list is empty (for closed workspaces); otherwise nobody may until listed.
+- The bridge offers these tools, each returning a JSON object (as `structuredContent` or as JSON text; errors with `isError`):
+  - `identify {}` → `{"name": "how people see the bot", "info": {...}}`. Called when the channel is added or its settings change: fail here when the settings do not work.
+  - `poll {"cursor", "timeout", "groups"}` → `{"cursor", "messages": [...]}`. Wait up to `timeout` seconds for messages. With a null cursor, start from now (do not return old history). Each message has `key` (the conversation: one session per key), `target` (any JSON: where replies go), `user_id`, optional `username` and `display`, `text`, and `group` (true in rooms where several people talk). In groups, return only messages addressed to the bot (mentions, replies to it), and none when `groups` is false.
+  - `send {"target", "text"}` posts a reply; split long text as the service needs.
+  - `send_file {"target", "name", "media_type", "data"}` (optional) posts a file given as base64.
+- Polling and sending use two separate bridge processes, so keep state that both need (such as the cursor) out of the process: Genesis X stores the cursor.
+- `/new`, `/stop` and `/help` are handled by Genesis X; the bridge just passes them on as text.
+- See the official `matrix` plugin for a complete bridge in plain Python.
 
 ## Checking a plugin
 

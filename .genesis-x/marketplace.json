@@ -28,6 +28,12 @@
       "category": "development"
     },
     {
+      "name": "matrix",
+      "source": "./plugins/matrix",
+      "description": "A Matrix channel: people talk to the agent in Matrix rooms and direct chats.",
+      "category": "channels"
+    },
+    {
       "name": "plugin-authoring",
       "source": "./plugins/plugin-authoring",
       "description": "Write Genesis X plugins and plugin repositories: skills, MCP servers and the marketplace file.",

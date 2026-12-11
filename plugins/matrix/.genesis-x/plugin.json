@@ -1,0 +1,36 @@
+{
+  "name": "matrix",
+  "version": "1.0.0",
+  "description": "A Matrix channel: people talk to the agent in Matrix rooms and direct chats.",
+  "author": { "name": "Genesis X" },
+  "homepage": "https://spec.matrix.org/latest/client-server-api/",
+  "category": "channels",
+  "channels": {
+    "matrix": {
+      "title": "Matrix",
+      "description": "A Matrix account the agent answers from. Invite it to a room or start a direct chat with it.",
+      "command": "python3",
+      "args": ["${GX_PLUGIN_ROOT}/bridge/matrix_bridge.py"],
+      "env": {
+        "MATRIX_HOMESERVER": "${MATRIX_HOMESERVER}",
+        "MATRIX_ACCESS_TOKEN": "${MATRIX_ACCESS_TOKEN}"
+      },
+      "fields": {
+        "MATRIX_HOMESERVER": {
+          "label": "Homeserver",
+          "secret": false,
+          "placeholder": "https://matrix.org",
+          "help": "The bot account's homeserver. A server name such as matrix.org works too."
+        },
+        "MATRIX_ACCESS_TOKEN": {
+          "label": "Access token",
+          "secret": true,
+          "placeholder": "syt_…",
+          "help": "Sign in as the bot account (in Element: Settings › Help & About › Access token) and keep that session signed in. Use a separate account for the bot."
+        }
+      },
+      "allowed_hint": "Matrix user ids, comma-separated. Others get no answer and are listed so you can allow them.",
+      "allowed_placeholder": "@alice:matrix.org, @bob:example.com"
+    }
+  }
+}

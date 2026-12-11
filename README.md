@@ -8,11 +8,12 @@ The official plugin repository for [Genesis X](https://github.com/PIXELZX0/genes
 | [`data-analysis`](plugins/data-analysis) | Skill and script: profile and analyse CSV, JSON and Excel data with Python |
 | [`github`](plugins/github) | GitHub's MCP server (needs `GITHUB_TOKEN`) and a branch, commit and pull request workflow |
 | [`context7`](plugins/context7) | Context7 MCP server and a skill for current library documentation (`CONTEXT7_API_KEY` optional) |
+| [`matrix`](plugins/matrix) | Channel: people talk to the agent from Matrix rooms and direct chats (add it under the agent's **Channels** after installing) |
 | [`plugin-authoring`](plugins/plugin-authoring) | Skill: write your own plugins and plugin repositories |
 
 ## Plugin format
 
-A plugin is a folder with skills (`skills/<name>/SKILL.md` plus any files they use), MCP servers (`.mcp.json`) and an optional manifest (`.genesis-x/plugin.json`). A repository lists its plugins in `.genesis-x/marketplace.json`. The format matches Claude Code plugin marketplaces (`.claude-plugin/…` works too), so community marketplaces can be added to Genesis X as they are.
+A plugin is a folder with skills (`skills/<name>/SKILL.md` plus any files they use), MCP servers (`.mcp.json`), channels (`channels` in the manifest) and an optional manifest (`.genesis-x/plugin.json`). A repository lists its plugins in `.genesis-x/marketplace.json`. The format matches Claude Code plugin marketplaces (`.claude-plugin/…` works too), so community marketplaces can be added to Genesis X as they are.
 
 See [plugin-authoring/SKILL.md](plugins/plugin-authoring/skills/plugin-authoring/SKILL.md) for the full format.
 
