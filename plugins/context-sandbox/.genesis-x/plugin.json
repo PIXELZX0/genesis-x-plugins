@@ -1,0 +1,8 @@
+{
+  "name": "context-sandbox",
+  "version": "1.0.0",
+  "description": "Keep large command, file and web output out of the agent's context: run it on the VM, index it in SQLite, and return only the parts that matter.",
+  "author": { "name": "Genesis X" },
+  "homepage": "https://github.com/mksglu/context-mode",
+  "category": "development"
+}

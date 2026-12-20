@@ -34,6 +34,12 @@
       "category": "channels"
     },
     {
+      "name": "context-sandbox",
+      "source": "./plugins/context-sandbox",
+      "description": "Keep large command, file and web output out of the agent's context: run it on the VM, index it, and return only the parts that matter.",
+      "category": "development"
+    },
+    {
       "name": "plugin-authoring",
       "source": "./plugins/plugin-authoring",
       "description": "Write Genesis X plugins and plugin repositories: skills, MCP servers and the marketplace file.",

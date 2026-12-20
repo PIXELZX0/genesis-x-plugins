@@ -9,6 +9,7 @@ The official plugin repository for [Genesis X](https://github.com/PIXELZX0/genes
 | [`github`](plugins/github) | GitHub's MCP server (needs `GITHUB_TOKEN`) and a branch, commit and pull request workflow |
 | [`context7`](plugins/context7) | Context7 MCP server and a skill for current library documentation (`CONTEXT7_API_KEY` optional) |
 | [`matrix`](plugins/matrix) | Channel: people talk to the agent from Matrix rooms and direct chats (add it under the agent's **Channels** after installing) |
+| [`context-sandbox`](plugins/context-sandbox) | MCP server and skill: run commands and index files or pages on the VM, keeping their large output out of the agent's context |
 | [`plugin-authoring`](plugins/plugin-authoring) | Skill: write your own plugins and plugin repositories |
 
 ## Plugin format
