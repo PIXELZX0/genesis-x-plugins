@@ -1,0 +1,17 @@
+{
+  "description": "Keep large reads and command output out of the agent's context.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file",
+        "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/server/ctx_server.py\" --hook", "timeout": 10 }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "bash|grep",
+        "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/server/ctx_server.py\" --hook", "timeout": 20 }]
+      }
+    ]
+  }
+}

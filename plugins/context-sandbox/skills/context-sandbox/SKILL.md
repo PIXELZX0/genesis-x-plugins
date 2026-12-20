@@ -43,6 +43,11 @@ The best result is a script that prints only what you need, so nothing large is 
 - Give each run a short `label` (`"api-tests"`) so you can search it later: `ctx_search {"queries": ["timeout"], "source": "exec:api-tests"}`.
 - The search matches stemmed words and parts of words, so file paths, ids and function names work as queries.
 
+## When a hook steps in
+
+- A whole-file `read_file` of a large file is refused, with its size: read a range (`offset`, `limit`), or `ctx_index` the file with `queries`.
+- Large `bash` or `grep` output is replaced by a summary that names its label: search it with `ctx_search` and that `source` (or read a chunk whole with `chunk`) rather than running the command again.
+
 ## Notes
 
 - The index is a SQLite file on the computer (`~/.genesis-x/context-sandbox/context.db`), shared by this agent's runs on that computer. Sources older than 14 days are dropped (the plugin's `CTX_RETENTION_DAYS` setting).

@@ -4,6 +4,9 @@ Keeps large tool output out of an agent's context window. Commands and scripts r
 
 - **MCP server** `context-sandbox:ctx` (`server/ctx_server.py`, Python standard library only): `ctx_execute`, `ctx_batch`, `ctx_index`, `ctx_search`, `ctx_sources`, `ctx_stats`, `ctx_purge`.
 - **Skill** `context-sandbox:context-sandbox`: when to use the tools and how to write scripts that print only the answer.
+- **Hooks** (`hooks/hooks.json`, Genesis X 0.9.4 or later; Claude Code's format):
+  - `PreToolUse` on `read_file`: a whole-file read of a file over `CTX_READ_BYTES` (32 KB) is refused, with the file's size and how to read a range or index it instead. Reads with `offset` or `limit` run as usual.
+  - `PostToolUse` on `bash` and `grep`: output over `CTX_HOOK_BYTES` (8 KB) is indexed whole, and the agent sees its size, the label, the lines about errors (for failed commands) and its first and last lines instead.
 
 ## How it works
 
@@ -20,9 +23,9 @@ The index lives in `~/.genesis-x/context-sandbox/context.db` on the computer (WA
 |---|---|---|
 | `CTX_INLINE_BYTES` | `4096` | Output up to this size is returned whole |
 | `CTX_RETENTION_DAYS` | `14` | Drop sources older than this; `0` keeps them |
+| `CTX_HOOK_BYTES` | `8192` | The hook indexes `bash`/`grep` output larger than this; `0` turns it off |
+| `CTX_READ_BYTES` | `32768` | The hook refuses whole-file reads of larger files; `0` turns it off |
 
-## Not included
-
-Genesis X plugins have no hooks on the agent's own tools, so unlike context-mode this plugin cannot stop a large `read` or `bash` result on its own: the skill tells the agent to use the tools instead.
+The `bash` tool returns at most 30 KB of a command's output, so that is the most the hook indexes; run commands with `ctx_execute` to index everything they print.
 
 The design follows [mksglu/context-mode](https://github.com/mksglu/context-mode) (sandboxed runs, an FTS5 index, BM25 and trigram rankings joined by RRF). This is an independent implementation; no code is taken from it.

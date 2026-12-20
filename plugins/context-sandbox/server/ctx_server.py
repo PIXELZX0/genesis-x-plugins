@@ -11,6 +11,13 @@ Only the Python standard library is used. Settings come from the environment:
   CTX_DB              the index file (default ~/.genesis-x/context-sandbox/context.db)
   CTX_INLINE_BYTES    output up to this size is returned whole (default 4096)
   CTX_RETENTION_DAYS  sources older than this are dropped at start (default 14, 0 = never)
+  CTX_HOOK_BYTES      the PostToolUse hook indexes bash/grep output larger than this
+                      (default 8192, 0 = off)
+  CTX_READ_BYTES      the PreToolUse hook refuses whole-file reads of larger files
+                      (default 32768, 0 = off)
+
+Run with `--hook` it is a Genesis X / Claude Code command hook instead: it reads one
+event as JSON on stdin and prints its answer (see hooks/hooks.json).
 
 The idea follows mksglu/context-mode (sandboxed runs, an FTS5 index, BM25 ranking fused
 with a trigram index by Reciprocal Rank Fusion); this is an independent implementation.
@@ -28,7 +35,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 UA = "GenesisX-ContextSandbox/" + VERSION
 
 
@@ -42,6 +49,8 @@ def env_int(name, default):
 DB_PATH = os.path.expanduser(os.environ.get("CTX_DB", "").strip() or "~/.genesis-x/context-sandbox/context.db")
 INLINE_BYTES = max(256, env_int("CTX_INLINE_BYTES", 4096))
 RETENTION_DAYS = env_int("CTX_RETENTION_DAYS", 14)
+HOOK_BYTES = env_int("CTX_HOOK_BYTES", 8192)
+READ_BYTES = env_int("CTX_READ_BYTES", 32768)
 
 # The control plane waits 150 s for one MCP call, so a run must finish well before that.
 MAX_TIMEOUT = 120
@@ -106,14 +115,36 @@ HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 FENCE = re.compile(r"^\s*(```|~~~)")
 
 
-def chunk_text(text):
+MD_SIGNAL = re.compile(r"^\s*([-*+] |\d+\. |\||```|> )|\*\*|\]\(")
+
+
+def looks_markdown(lines):
+    """Headings that stand alone (a blank line before, no '#' line after) and other
+    Markdown on the page: so '#' comments in code, configs and logs are not headings."""
+    head = lines[:2000]
+    good = [
+        i
+        for i, l in enumerate(head)
+        if HEADING.match(l)
+        and (i == 0 or not head[i - 1].strip())
+        and (i + 1 >= len(head) or not head[i + 1].lstrip().startswith("#"))
+    ]
+    filled = [l for l in head if l.strip()]
+    indented = sum(1 for l in filled if l[:1] in (" ", "\t"))
+    if filled and indented > len(filled) * 0.4:  # code
+        return False
+    return len(good) >= 2 and any(MD_SIGNAL.search(l) for l in head)
+
+
+def chunk_text(text, markdown=None):
     """Split text into (title, body) chunks of at most CHUNK_BYTES.
 
     Markdown is split on headings and each chunk is titled with its heading path; a code
     fence is kept whole when it fits. Other text is split on lines, preferring blank
     lines, and titled with its line range."""
     lines = text.splitlines()
-    markdown = sum(1 for l in lines[:400] if HEADING.match(l)) >= 2
+    if markdown is None:
+        markdown = looks_markdown(lines)
     sections = []  # (title, [(lineno, line)])
     if markdown:
         path, cur, fenced = [], [], False
@@ -335,9 +366,9 @@ class Store:
         self.db.execute("DELETE FROM chunks WHERE source_id = ?", (source_id,))
         self.db.execute("DELETE FROM sources WHERE id = ?", (source_id,))
 
-    def put(self, label, kind, text):
+    def put(self, label, kind, text, markdown=None):
         """Index text under label, replacing what was there. Returns the chunk count."""
-        chunks = chunk_text(text)
+        chunks = chunk_text(text, markdown)
         self.db.execute("BEGIN IMMEDIATE")
         try:
             old = self.db.execute("SELECT id FROM sources WHERE label = ?", (label,)).fetchone()
@@ -739,7 +770,7 @@ def tool_index(a):
         url = str(a["url"])
         text = fetch_url(url)
         label = str(a.get("source") or url)
-        indexed.append((label, nbytes(text), st.put(label, "url", text)))
+        indexed.append((label, nbytes(text), st.put(label, "url", text, markdown=True)))
     else:
         path = os.path.abspath(os.path.expanduser(str(a["path"])))
         if os.path.isfile(path):
@@ -772,7 +803,8 @@ def tool_index(a):
             text = decode(data)
             rel = os.path.relpath(f, path) if f != path else os.path.basename(f)
             label = f"{prefix}/{rel}" if prefix and len(files) > 1 else (prefix or f)
-            indexed.append((label, len(data), st.put(label, "file", text)))
+            md = True if f.lower().endswith((".md", ".markdown", ".mdx")) else None if f.lower().endswith(".txt") else False
+            indexed.append((label, len(data), st.put(label, "file", text, markdown=md)))
         if not indexed:
             raise ToolError(f"no text files to index in {path}")
         if skipped:
@@ -1028,7 +1060,94 @@ def handle(msg):
     raise LookupError(method)
 
 
+# ---------------------------------------------------------------------------- hooks
+
+ERROR_WORDS = "error errors failed failure fail panic panicked exception traceback fatal denied refused"
+
+
+def hook_pre(ev):
+    """Refuse a whole-file read of a large file, and say how to get at it instead."""
+    tool, inp = ev.get("tool_name"), ev.get("tool_input") or {}
+    if READ_BYTES <= 0 or tool not in ("read_file", "Read"):
+        return None
+    path = inp.get("path") or inp.get("file_path")
+    if not isinstance(path, str) or inp.get("offset") or inp.get("limit"):
+        return None
+    full = os.path.abspath(os.path.expanduser(path))
+    try:
+        size = os.path.getsize(full)
+    except OSError:
+        return None
+    if size <= READ_BYTES:
+        return None
+    try:
+        with open(full, "rb") as f:
+            lines = sum(chunk.count(b"\n") for chunk in iter(lambda: f.read(1 << 20), b""))
+    except OSError:
+        lines = 0
+    why = (
+        f"{path} is {human(size)}"
+        + (f" ({lines:,} lines)" if lines else "")
+        + f", too much to read whole into context. Read the part you need with offset and limit "
+        f"(e.g. offset 1, limit 200), or index it and search it: "
+        f'mcp call context-sandbox:ctx ctx_index {{"path": {json.dumps(full)}, "queries": ["what you look for"]}}. '
+        f"To answer a question about it, run a script with ctx_execute that prints only the answer."
+    )
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}
+
+
+def hook_post(ev):
+    """Index a large bash or grep output and show the model a summary instead."""
+    tool, inp = ev.get("tool_name"), ev.get("tool_input") or {}
+    if HOOK_BYTES <= 0 or tool not in ("bash", "grep", "Bash", "Grep"):
+        return None
+    resp = ev.get("tool_response") or {}
+    out = resp.get("output") if isinstance(resp, dict) else resp
+    if not isinstance(out, str) or nbytes(out) <= HOOK_BYTES:
+        return None
+    what = inp.get("command") if tool in ("bash", "Bash") else inp.get("pattern")
+    what = str(what or tool)
+    st = store()
+    label = label_for(tool.lower(), what.strip().split("\n")[0])
+    n = st.put(label, "hook", out)
+    lines = out.count("\n") + 1
+    parts = [
+        f"[context-sandbox] The output was {human(nbytes(out))} ({lines:,} lines). It is indexed as {label!r} ({n} chunks); "
+        "what follows is a summary."
+    ]
+    words = ERROR_WORDS if resp.get("is_error") else ""
+    hits = []
+    if words:
+        rows, w, _ = st.search(words, source=label, limit=3)
+        hits = render_hits(rows, w, 2500)
+    if hits:
+        parts.append("Lines about errors:\n\n" + "\n\n".join(hits))
+    parts.append("Start and end of the output:\n\n" + preview(out, 2000))
+    parts.append(
+        f'Search the rest: mcp call context-sandbox:ctx ctx_search {{"queries": ["…"], "source": {json.dumps(label)}}}. '
+        "Next time, run such commands with ctx_execute and an intent, or print only what you need."
+    )
+    reply = "\n\n".join(parts)
+    st.bump(raw_bytes=nbytes(out), returned_bytes=nbytes(reply), calls=1)
+    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": reply}}
+
+
+def hook_main():
+    """A command hook never fails the call: any error lets it run unchanged."""
+    try:
+        ev = json.load(sys.stdin)
+        event = ev.get("hook_event_name")
+        reply = hook_pre(ev) if event == "PreToolUse" else hook_post(ev) if event == "PostToolUse" else None
+        if reply:
+            sys.stdout.write(json.dumps(reply))
+    except Exception as e:
+        log("hook:", repr(e))
+    sys.exit(0)
+
+
 def main():
+    if "--hook" in sys.argv[1:]:
+        return hook_main()
     for line in sys.stdin:
         line = line.strip()
         if not line:

@@ -20,6 +20,7 @@ my-plugins/
         │       ├── SKILL.md
         │       └── scripts/run.py
         ├── commands/review.md       # optional: read as a skill named "review"
+        ├── hooks/hooks.json         # optional command hooks on tool calls
         └── .mcp.json                # optional MCP servers
 ```
 
@@ -47,7 +48,7 @@ Plugin names use letters, digits, `-`, `_` and `.`. A `source` is a folder of th
 { "name": "my-plugin", "version": "1.2.0", "description": "One line.", "author": { "name": "you" } }
 ```
 
-Optional fields: `homepage`, `skills` / `commands` (extra folders), `mcpServers` (an object, or the path of a JSON file), `channels` (an object, or the path of a JSON file; see below).
+Optional fields: `homepage`, `skills` / `commands` (extra folders), `mcpServers` (an object, or the path of a JSON file), `channels` (an object, or the path of a JSON file; see below), `hooks` (an object, or paths of JSON files; see below).
 
 ## Skills
 
@@ -85,6 +86,30 @@ description: What it does and when to use it - the agent sees only this line unt
 - HTTP servers (Streamable HTTP) are called from the control plane; stdio servers run on the agent's default VM, with the plugin unpacked there first.
 - `${NAME}` placeholders become settings people fill in when they install the plugin (stored encrypted). `${NAME:-default}` makes a setting optional. Empty headers are not sent.
 - Agents reach the servers as `<plugin>:<server>` through the `mcp` tool.
+
+## Hooks
+
+Command hooks run before and after the agent's tool calls (Genesis X 0.9.4 or later), in Claude Code's format. `hooks/hooks.json`:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [{ "matcher": "read_file", "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hook.py\"", "timeout": 10 }] }],
+    "PostToolUse": [{ "matcher": "bash|grep", "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hook.py\"" }] }]
+  }
+}
+```
+
+- Events: `PreToolUse` and `PostToolUse`; others, and hook types other than `command`, are ignored.
+- `matcher`: a regular expression the whole tool name must match; none or `*` matches all. Genesis X names (`bash`, `read_file`, `write_file`, `edit_file`, `grep`, `glob`, `mcp`, …) and Claude Code's (`Bash`, `Read`, `Write`, `Edit`, `Grep`, `Glob`) both work; `mcp` calls also match `mcp__<server>__<tool>`. Inputs are Genesis X's (`bash`: `command`; `read_file`: `path`, `offset`, `limit`).
+- The command runs with bash on the call's computer (else the default one) in the home folder, plugin unpacked; `CLAUDE_PLUGIN_ROOT`/`GX_PLUGIN_ROOT` point at it and the plugin's settings are environment variables. `timeout`: seconds, default 30, at most 120.
+- stdin is the event as JSON: `hook_event_name`, `session_id`, `tool_name`, `tool_input`, `tool_use_id`, and for `PostToolUse` `tool_response` (`output`, `is_error`).
+- Answer on stdout with a JSON object, or exit 0 with nothing to carry on:
+  - `PreToolUse`: `{"hookSpecificOutput": {"permissionDecision": "deny", "permissionDecisionReason": "why"}}` refuses the call; `"updatedInput": {...}` replaces the input (the tool policy checks it again).
+  - `PostToolUse`: `{"hookSpecificOutput": {"updatedToolOutput": "what the agent sees instead"}}`.
+  - Both: `"additionalContext": "a note added to the result"`.
+  - Exit 2 refuses the call (`PreToolUse`) or adds stderr to the result (`PostToolUse`). Other failures are skipped, so a broken hook never stops the agent; keep hooks quick, they run on every matching call.
+- See the official `context-sandbox` plugin for a complete example.
 
 ## Channels
 

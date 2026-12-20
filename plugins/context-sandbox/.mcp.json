@@ -2,10 +2,14 @@
   "mcpServers": {
     "ctx": {
       "command": "python3",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server/ctx_server.py"],
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/ctx_server.py"
+      ],
       "env": {
         "CTX_INLINE_BYTES": "${CTX_INLINE_BYTES:-4096}",
-        "CTX_RETENTION_DAYS": "${CTX_RETENTION_DAYS:-14}"
+        "CTX_RETENTION_DAYS": "${CTX_RETENTION_DAYS:-14}",
+        "CTX_HOOK_BYTES": "${CTX_HOOK_BYTES:-8192}",
+        "CTX_READ_BYTES": "${CTX_READ_BYTES:-32768}"
       }
     }
   }
