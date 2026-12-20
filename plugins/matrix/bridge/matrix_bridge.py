@@ -6,24 +6,35 @@ for a plugin channel: identify, poll, send and send_file. Only the Python standa
 library is used. Settings come from the environment:
 
   MATRIX_HOMESERVER    the homeserver, e.g. https://matrix.org (or just matrix.org)
-  MATRIX_ACCESS_TOKEN  the bot account's access token
+  MATRIX_ACCESS_TOKEN  the bot account's access token, or instead:
+  MATRIX_USER          the bot account (@bot:example.org, or just bot) and
+  MATRIX_PASSWORD      its password, to sign in with
+
+Given a user and password, the bridge signs in itself, as one device ("Genesis X"),
+whenever it has no token that works: when there is no access token, or the one given
+stops working. The token it got is kept in a file on this computer, readable only by
+its user, so the bridge's processes (one polls, one sends) share it and do not sign
+each other out.
 
 The bot joins rooms it is invited to. In a direct chat (two members) it answers every
 message; in a larger room only when mentioned, when someone replies to it, or in a
 thread where it was mentioned. Encrypted rooms cannot be read: the bot says so once.
 """
 import base64
+import fcntl
+import hashlib
 import json
 import os
 import re
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 # Longest message sent in one event (Matrix events are limited to 64 KiB).
 MAX_MESSAGE = 12000
 UA = "GenesisX-Matrix/" + VERSION
@@ -37,7 +48,11 @@ def log(*a):
     print("[matrix]", *a, file=sys.stderr, flush=True)
 
 
-TOKEN = os.environ.get("MATRIX_ACCESS_TOKEN", "").strip()
+GIVEN_TOKEN = os.environ.get("MATRIX_ACCESS_TOKEN", "").strip()
+USER = os.environ.get("MATRIX_USER", "").strip()
+PASSWORD = os.environ.get("MATRIX_PASSWORD", "")
+# The token requests go with: the one given, else one from signing in.
+_token = GIVEN_TOKEN or None
 _base = None
 
 
@@ -71,13 +86,12 @@ def base():
 
 
 def api(method, path, body=None, query=None, timeout=60, raw=None, content_type=None, media=False):
-    if not TOKEN:
-        raise BridgeError("MATRIX_ACCESS_TOKEN is not set")
     prefix = "/_matrix/media/v3" if media else "/_matrix/client/v3"
     url = base() + prefix + path
     if query:
         url += "?" + urllib.parse.urlencode(query)
-    headers = {"Authorization": "Bearer " + TOKEN, "User-Agent": UA}
+    used = token()
+    headers = {"Authorization": "Bearer " + used, "User-Agent": UA}
     data = None
     if raw is not None:
         data = raw
@@ -97,6 +111,12 @@ def api(method, path, body=None, query=None, timeout=60, raw=None, content_type=
                 wait = err.get("retry_after_ms") or 1000
                 time.sleep(min(wait, 10000) / 1000)
                 continue
+            if e.code == 401 and err.get("errcode") == "M_UNKNOWN_TOKEN" and can_sign_in() and attempt < 2:
+                # The token stopped working (signed out, or the password changed):
+                # sign in again, or take the token another process got meanwhile.
+                used = renew(used)
+                headers["Authorization"] = "Bearer " + used
+                continue
             why = err.get("error") or "HTTP %d" % e.code
             code = err.get("errcode")
             raise BridgeError("Matrix %s %s: %s%s" % (method, path.split("?")[0], why, " (%s)" % code if code else ""))
@@ -107,6 +127,147 @@ def api(method, path, body=None, query=None, timeout=60, raw=None, content_type=
 
 def q(s):
     return urllib.parse.quote(s, safe="")
+
+
+# --- signing in with a password --------------------------------------------------------
+
+
+def can_sign_in():
+    return bool(USER and PASSWORD)
+
+
+def _account_key():
+    hs = os.environ.get("MATRIX_HOMESERVER", "").strip().rstrip("/").lower()
+    return hs + "\n" + USER.lower()
+
+
+def device_id():
+    """The one device the bridge signs in as, the same each time, so signing in again
+    replaces its old session instead of adding devices to the account."""
+    return "GENESISX" + hashlib.sha256(_account_key().encode()).hexdigest()[:8].upper()
+
+
+def _cache_dir():
+    root = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    for d in (os.path.join(root, "genesis-x", "matrix"), os.path.join(tempfile.gettempdir(), "genesis-x-matrix-%d" % os.getuid())):
+        try:
+            os.makedirs(d, mode=0o700, exist_ok=True)
+            if os.access(d, os.W_OK):
+                return d
+        except OSError:
+            continue
+    raise BridgeError("no folder on this computer to keep the Matrix sign-in in")
+
+
+def _cache_file():
+    # The password is part of the name, so a changed password never reuses an old token.
+    key = hashlib.sha256((_account_key() + "\n" + PASSWORD).encode()).hexdigest()[:24]
+    return os.path.join(_cache_dir(), key + ".json")
+
+
+class _Locked:
+    """Holds the sign-in lock, so only one of the bridge's processes signs in at a time."""
+
+    def __enter__(self):
+        name = hashlib.sha256(_account_key().encode()).hexdigest()[:24]
+        self.f = open(os.path.join(_cache_dir(), name + ".lock"), "a")
+        fcntl.flock(self.f, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *a):
+        fcntl.flock(self.f, fcntl.LOCK_UN)
+        self.f.close()
+
+
+def _cached():
+    try:
+        with open(_cache_file()) as f:
+            t = json.load(f).get("access_token")
+            return t if isinstance(t, str) and t else None
+    except (OSError, ValueError):
+        return None
+
+
+def _keep(tok, user_id):
+    path = _cache_file()
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump({"access_token": tok, "user_id": user_id, "device_id": device_id()}, f)
+    os.replace(tmp, path)
+
+
+def sign_in():
+    """Signs in with the user and password; returns the new access token."""
+    url = base() + "/_matrix/client/v3/login"
+    headers = {"User-Agent": UA, "Content-Type": "application/json"}
+    try:
+        flows = raw_request("GET", url, headers={"User-Agent": UA}, timeout=20).get("flows") or []
+    except Exception:
+        flows = None
+    if flows is not None and not any(f.get("type") == "m.login.password" for f in flows):
+        raise BridgeError(
+            "this homeserver does not take passwords from apps (it signs in through a browser); give an access token instead"
+        )
+    body = {
+        "type": "m.login.password",
+        "identifier": {"type": "m.id.user", "user": USER},
+        "password": PASSWORD,
+        "device_id": device_id(),
+        "initial_device_display_name": "Genesis X",
+    }
+    for attempt in range(3):
+        try:
+            r = raw_request("POST", url, json.dumps(body).encode(), headers, 30)
+            break
+        except urllib.error.HTTPError as e:
+            try:
+                err = json.loads(e.read() or b"{}")
+            except Exception:
+                err = {}
+            if e.code == 429 and attempt < 2:
+                time.sleep(min(err.get("retry_after_ms") or 1000, 10000) / 1000)
+                continue
+            if err.get("errcode") == "M_FORBIDDEN":
+                raise BridgeError("Matrix did not accept the user or password")
+            if e.code == 401 and err.get("flows"):
+                raise BridgeError("the account asks for more than a password to sign in; give an access token instead")
+            why = err.get("error") or "HTTP %d" % e.code
+            raise BridgeError("signing in to Matrix: %s%s" % (why, " (%s)" % err["errcode"] if err.get("errcode") else ""))
+        except urllib.error.URLError as e:
+            raise BridgeError("cannot reach %s: %s" % (base(), e.reason))
+    else:
+        raise BridgeError("Matrix kept rate-limiting the sign-in")
+    tok = r.get("access_token")
+    if not tok:
+        raise BridgeError("Matrix signed the bot in but gave no access token")
+    _keep(tok, r.get("user_id") or "")
+    log("signed in as", r.get("user_id") or USER, "on device", device_id())
+    return tok
+
+
+def token():
+    """The access token to send: the one given, else the kept one, else a new sign-in."""
+    global _token
+    if _token:
+        return _token
+    if not can_sign_in():
+        if USER or PASSWORD:
+            raise BridgeError("give both the bot account's user and its password, or an access token")
+        raise BridgeError("give the bot account's access token, or its user and password")
+    with _Locked():
+        _token = _cached() or sign_in()
+    return _token
+
+
+def renew(stale):
+    """After `stale` stopped working: the token another process kept meanwhile, or a new
+    sign-in."""
+    global _token
+    with _Locked():
+        kept = _cached()
+        _token = kept if kept and kept != stale else sign_in()
+    return _token
 
 
 # --- who the bot is ------------------------------------------------------------------
