@@ -5,7 +5,7 @@ description: Create or change a Genesis X plugin or plugin repository - write sk
 
 # Writing Genesis X plugins
 
-A plugin gives agents **skills** (instructions, optionally with scripts and other files), **MCP servers** and **channels** (chat services people talk to the agent from). It can also offer **model providers** and add an **HTTP API** to Genesis X. Plugins live in GitHub repositories; an organization adds a repository under **Plugins** and installs its plugins on agents. The format is the same as Claude Code's plugin marketplaces, so a repository can serve both.
+A plugin gives agents **skills** (instructions, optionally with scripts and other files), **MCP servers** and **channels** (chat services people talk to the agent from). It can also offer **model providers** and add an **HTTP API**, **themes**, **pages** and **changes of pages** to Genesis X. Plugins live in GitHub repositories; an organization adds a repository under **Plugins** and installs its plugins on agents. The format is the same as Claude Code's plugin marketplaces, so a repository can serve both.
 
 ## Repository layout
 
@@ -202,6 +202,33 @@ After Genesis X 1.1.1, a plugin installed for the whole organization can add rou
 - A process answers one request at a time; `workers` (1–8) runs several, which share no memory. Keep state in files or a service.
 - Requests are at most 5 MB and 120 seconds. Cookies, `gx_live_` keys and unusual response headers are not passed on, and pages run in a sandbox.
 - A route with `"use": "openai.models"` (GET) or `"use": "openai.chat_completions"` (POST) is answered by Genesis X with the organization's models. An API of only such routes needs no server; see the official `model-gateway` plugin.
+
+## The panel: themes, pages and changes
+
+After Genesis X 1.2.0, a plugin installed for the whole organization can add to the web panel:
+
+```json
+{
+  "name": "acme-crm",
+  "panel": {
+    "themes": {
+      "brand": { "title": "Acme", "css": "themes/brand.css", "html": "themes/layout.html", "pages": { "/agents": { "css": "themes/agents.css" } } }
+    },
+    "pages": {
+      "deals": { "title": "Deals", "icon": "briefcase", "html": "pages/deals.html" },
+      "open": { "title": "Open deals", "html": "pages/open.html", "menu": false, "block": true }
+    },
+    "changes": { "pages": { "/skills": { "html": "changes/skills.html" } } }
+  }
+}
+```
+
+- `css` and `html` are files of the plugin, for all pages or for the ones in `pages`, named by path: `/agents`, `/agents/:id`, `/chat/*`, `/` (the dashboard).
+- A theme is on for whoever picks it; `changes` are on for everyone while the plugin is.
+- **CSS**: set the variables on `:root` (`color-scheme`, `--color-bg`, `-surface`, `-raised`, `-sunken`, `-canvas`, `-line`, `-line-strong`, `-field`, `-ink`, `-on-ink`, `-fg`, `-fg-2`, `-fg-3`, `-ok`, `-idle`, `-err`, `-warn`, `-run`, and `--radius-ui`, `--radius-card`). Select elements by `[data-gx='sidebar' | 'tabbar' | 'page' | 'page-header' | 'panel' | 'dashboard' | 'button' | 'input' | 'dialog']` and `main[data-page='/agents']`, not by class. Keep text at 4.5:1 on every surface. `url(…)` loads files of the plugin (relative to the CSS file) and `data:` URLs; `@import` and other addresses make the plugin fail to load.
+- **HTML** is a template, not a document: `<gx-page></gx-page>` is where the page goes, and HTML without it takes the page's place. The HTML for all pages needs it, and takes `<gx-sidebar></gx-sidebar>` and `<gx-tabbar></gx-tabbar>`. Also `<gx-block name="nodes">` (a dashboard block), `<gx-text of="user.name">` (`org.name`, `date`) and `<gx-frame page="open" height="200">` (one of the plugin's `pages`). Scripts, event handlers, forms and frames are left out: put what needs scripts in a page and show it with `<gx-frame>`.
+- **Pages** are at `/p/<plugin>/<name>`: ordinary HTML with scripts, in a sandboxed frame without cookies. Fields: `title`, `description`, `icon` (a widget icon name), `html`, `access` (`member` or `admin`), `menu` (default true), `block` (people can add it to their dashboard), `height` (on the dashboard; else as high as the content).
+- Load `<script src="/plugin-page.js"></script>` in a page. It sets the theme's variables and gives `gx`: `await gx.ready` (`{user, org, lang, path, scheme, vars}`), `await gx.api('/contacts', { method, body })` (the plugin's own `api` routes, as the person who is signed in; answers `{ok, status, data, text}`), `gx.navigate('/agents')`, `gx.onContext(f)`. Anyone can read the page's files, so keep data behind `api`.
 
 ## Checking a plugin
 

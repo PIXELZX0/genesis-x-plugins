@@ -15,7 +15,7 @@ The official plugin repository for [Genesis X](https://github.com/PIXELZX0/genes
 
 ## Plugin format
 
-A plugin is a folder with skills (`skills/<name>/SKILL.md` plus any files they use), MCP servers (`.mcp.json`), channels, model providers and an HTTP API (`channels`, `providers` and `api` in the manifest) and an optional manifest (`.genesis-x/plugin.json`). A repository lists its plugins in `.genesis-x/marketplace.json`. The format matches Claude Code plugin marketplaces (`.claude-plugin/…` works too), so community marketplaces can be added to Genesis X as they are.
+A plugin is a folder with skills (`skills/<name>/SKILL.md` plus any files they use), MCP servers (`.mcp.json`), channels, model providers, an HTTP API, and themes and pages for the web panel (`channels`, `providers`, `api` and `panel` in the manifest) and an optional manifest (`.genesis-x/plugin.json`). A repository lists its plugins in `.genesis-x/marketplace.json`. The format matches Claude Code plugin marketplaces (`.claude-plugin/…` works too), so community marketplaces can be added to Genesis X as they are.
 
 See [plugin-authoring/SKILL.md](plugins/plugin-authoring/skills/plugin-authoring/SKILL.md) for the full format.
 
