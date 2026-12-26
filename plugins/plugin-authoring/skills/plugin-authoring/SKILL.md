@@ -5,7 +5,7 @@ description: Create or change a Genesis X plugin or plugin repository - write sk
 
 # Writing Genesis X plugins
 
-A plugin gives agents **skills** (instructions, optionally with scripts and other files), **MCP servers** and **channels** (chat services people talk to the agent from). Plugins live in GitHub repositories; an organization adds a repository under **Plugins** and installs its plugins on agents. The format is the same as Claude Code's plugin marketplaces, so a repository can serve both.
+A plugin gives agents **skills** (instructions, optionally with scripts and other files), **MCP servers** and **channels** (chat services people talk to the agent from). It can also offer **model providers** and add an **HTTP API** to Genesis X. Plugins live in GitHub repositories; an organization adds a repository under **Plugins** and installs its plugins on agents. The format is the same as Claude Code's plugin marketplaces, so a repository can serve both.
 
 ## Repository layout
 
@@ -48,7 +48,7 @@ Plugin names use letters, digits, `-`, `_` and `.`. A `source` is a folder of th
 { "name": "my-plugin", "version": "1.2.0", "description": "One line.", "author": { "name": "you" } }
 ```
 
-Optional fields: `homepage`, `skills` / `commands` (extra folders), `mcpServers` (an object, or the path of a JSON file), `channels` (an object, or the path of a JSON file; see below), `hooks` (an object, or paths of JSON files; see below).
+Optional fields: `homepage`, `skills` / `commands` (extra folders), `mcpServers` (an object, or the path of a JSON file), `channels` (an object, or the path of a JSON file; see below), `hooks` (an object, or paths of JSON files; see below), `providers` and `api` (an object each, or the path of a JSON file; see below).
 
 ## Skills
 
@@ -148,6 +148,60 @@ A channel lets people talk to the agent from a chat service, next to the built-i
 - Polling and sending use two separate bridge processes, so keep state that both need (such as the cursor) out of the process: Genesis X stores the cursor.
 - `/new`, `/stop` and `/help` are handled by Genesis X; the bridge just passes them on as text.
 - See the official `matrix` plugin for a complete bridge in plain Python.
+
+## Model providers
+
+After Genesis X 1.1.1, a plugin installed for the whole organization can offer model APIs under **Providers › Add provider › From plugins**. They are data alone; no code runs.
+
+```json
+{
+  "name": "acme-models",
+  "providers": {
+    "cloud": {
+      "title": "Acme Cloud",
+      "api": "chat",
+      "base_url": "https://api.acme.ai/v1",
+      "headers": { "api-key": "${API_KEY}" },
+      "models": ["acme-small", { "id": "acme-large", "context_window": 262144, "max_output": 32768 }]
+    }
+  }
+}
+```
+
+- `api`: `chat` (OpenAI Chat Completions, the default), `responses`, `anthropic` or `gemini`.
+- `headers` may use only `${API_KEY}`, the key people enter when they add the provider. Without it the key goes where the format has it.
+- Also: `description`, `key` (`label`, `placeholder`, `help`, `required`), `models_path` (`false` when there is no model list), and for `chat` `reasoning`, `effort` and `body`. `docs/plugins.md` of Genesis X describes them.
+
+## HTTP API
+
+After Genesis X 1.1.1, a plugin installed for the whole organization can add routes to Genesis X, at `/api/orgs/<organization>/plugin-api/<plugin>/…`:
+
+```json
+{
+  "name": "acme-crm",
+  "api": {
+    "title": "Acme CRM",
+    "description": "Contacts, for your own apps.",
+    "command": "python3",
+    "args": ["${GX_PLUGIN_ROOT}/api.py"],
+    "env": { "CRM_TOKEN": "${CRM_TOKEN}" },
+    "routes": [
+      { "method": "GET", "path": "/contacts/{id}", "description": "One contact" },
+      { "method": "POST", "path": "/contacts", "access": "admin" },
+      { "method": "POST", "path": "/webhook", "access": "public" }
+    ]
+  }
+}
+```
+
+- The server is an MCP server, stdio (runs on the computer an admin picks for the plugin) or http (`url`, `headers`), with one tool, `request`. Its `${NAME}` placeholders are settings asked for at install.
+- `request` gets `method`, `path`, `route` (`"GET /contacts/{id}"`), `params`, `query`, `query_string`, `headers`, `body` (text, or null with `body_base64` for bytes), `caller` (`user_id`, `name`, `role`, `via`; null on an open public route) and `base_url`.
+- It returns `{"status": 200, "headers": {...}, "body": ...}`: an object or list is sent as JSON, a string as text; `body_base64` for bytes. An error with `isError` becomes a 502.
+- Routes are tried in order. `{name}` takes a segment, a last `{*rest}` the rest of the path. `method` may be `ANY`.
+- `access`: `member` (the default), `admin`, or `public`. A public route needs a sign-in until an admin opens it, so check the sender yourself, for example with a signature over `body`.
+- A process answers one request at a time; `workers` (1–8) runs several, which share no memory. Keep state in files or a service.
+- Requests are at most 5 MB and 120 seconds. Cookies, `gx_live_` keys and unusual response headers are not passed on, and pages run in a sandbox.
+- A route with `"use": "openai.models"` (GET) or `"use": "openai.chat_completions"` (POST) is answered by Genesis X with the organization's models. An API of only such routes needs no server; see the official `model-gateway` plugin.
 
 ## Checking a plugin
 

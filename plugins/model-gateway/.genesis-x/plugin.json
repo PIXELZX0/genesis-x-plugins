@@ -1,0 +1,25 @@
+{
+  "name": "model-gateway",
+  "version": "1.0.0",
+  "description": "Use your organization's models and model rules from other apps, through an OpenAI-compatible API.",
+  "author": { "name": "Genesis X" },
+  "homepage": "https://github.com/PIXELZX0/genesis-x-plugins/tree/main/plugins/model-gateway",
+  "api": {
+    "title": "Model gateway",
+    "description": "OpenAI-compatible: an app's base URL is this address with /v1 at the end.",
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/v1/models",
+        "description": "The models and model rules (rule/<name>) there are",
+        "use": "openai.models"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "description": "Chat Completions, streamed or whole",
+        "use": "openai.chat_completions"
+      }
+    ]
+  }
+}
