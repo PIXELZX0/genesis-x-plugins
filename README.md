@@ -10,7 +10,7 @@ The official plugin repository for [Genesis X](https://github.com/PIXELZX0/genes
 | [`context7`](plugins/context7) | Context7 MCP server and a skill for current library documentation (`CONTEXT7_API_KEY` optional) |
 | [`matrix`](plugins/matrix) | Channel: people talk to the agent from Matrix rooms and direct chats (add it under the agent's **Channels** after installing) |
 | [`context-sandbox`](plugins/context-sandbox) | MCP server and skill: run commands and index files or pages on the VM, keeping their large output out of the agent's context |
-| [`model-gateway`](plugins/model-gateway) | API: use the organization's models and model rules from other apps, OpenAI-compatible (install it for the whole organization) |
+| [`model-gateway`](plugins/model-gateway) | API: use the organization's models and model rules from other apps, through an OpenAI-compatible API (chat, responses, embeddings) |
 | [`plugin-authoring`](plugins/plugin-authoring) | Skill: write your own plugins and plugin repositories |
 
 ## Plugin format

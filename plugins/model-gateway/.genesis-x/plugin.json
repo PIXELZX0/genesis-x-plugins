@@ -1,6 +1,6 @@
 {
   "name": "model-gateway",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Use your organization's models and model rules from other apps, through an OpenAI-compatible API.",
   "author": { "name": "Genesis X" },
   "homepage": "https://github.com/PIXELZX0/genesis-x-plugins/tree/main/plugins/model-gateway",
@@ -15,10 +15,28 @@
         "use": "openai.models"
       },
       {
+        "method": "GET",
+        "path": "/v1/models/{*model}",
+        "description": "One model",
+        "use": "openai.model"
+      },
+      {
         "method": "POST",
         "path": "/v1/chat/completions",
         "description": "Chat Completions, streamed or whole",
         "use": "openai.chat_completions"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/responses",
+        "description": "The Responses API, streamed or whole; nothing is stored",
+        "use": "openai.responses"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/embeddings",
+        "description": "Embeddings of texts",
+        "use": "openai.embeddings"
       }
     ]
   }

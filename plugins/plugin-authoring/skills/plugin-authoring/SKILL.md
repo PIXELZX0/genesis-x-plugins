@@ -201,7 +201,7 @@ After Genesis X 1.1.1, a plugin installed for the whole organization can add rou
 - `access`: `member` (the default), `admin`, or `public`. A public route needs a sign-in until an admin opens it, so check the sender yourself, for example with a signature over `body`.
 - A process answers one request at a time; `workers` (1–8) runs several, which share no memory. Keep state in files or a service.
 - Requests are at most 5 MB and 120 seconds. Cookies, `gx_live_` keys and unusual response headers are not passed on, and pages run in a sandbox.
-- A route with `"use": "openai.models"` (GET) or `"use": "openai.chat_completions"` (POST) is answered by Genesis X with the organization's models. An API of only such routes needs no server; see the official `model-gateway` plugin.
+- A route with `"use": "openai.models"` (GET) or `"use": "openai.chat_completions"` (POST) is answered by Genesis X with the organization's models. After 1.2.1 there are also `openai.model` (GET, with the model in the path: `/v1/models/{*model}`), `openai.responses` and `openai.embeddings` (POST). An API of only such routes needs no server; see the official `model-gateway` plugin.
 
 ## The panel: themes, pages and changes
 
