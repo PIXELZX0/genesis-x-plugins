@@ -26,3 +26,9 @@ Any public GitHub repository in this format can be added in Genesis X under **Pl
 ## Contributing
 
 Open a pull request that adds a folder under `plugins/` and an entry in `.genesis-x/marketplace.json`. Keep skills focused, scripts dependency-free where possible, and secrets in `${VAR}` placeholders.
+
+What you contribute is under this repository's MIT license, and you confirm that you may submit it under that license.
+
+## License
+
+[MIT](LICENSE), Copyright (c) 2026 PIXELZX Inc. Genesis X itself is under the AGPL, with a [permission for plugins](https://github.com/PIXELZX0/genesis-x/blob/main/NOTICE.md): a plugin in a repository of your own may have any license.
